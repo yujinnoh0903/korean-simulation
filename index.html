@@ -1,0 +1,418 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  BookOpen, 
+  Layers, 
+  Settings, 
+  HelpCircle, 
+  Info, 
+  ChevronRight, 
+  Search,
+  CheckCircle2,
+  AlertCircle,
+  RefreshCw
+} from 'lucide-react';
+
+const POS_DATA = {
+  체언: {
+    definition: "문장의 몸통 역할을 하며, 주로 주어, 목적어, 보어가 되는 단어군",
+    sub: {
+      명사: {
+        meaning: "사물이나 사람의 이름을 나타내는 말",
+        example: "하늘, 사랑, 철수, 학교, 바다",
+        detail: "조사가 붙을 수 있으며 형태가 변하지 않습니다.",
+        icon: "🏷️"
+      },
+      대명사: {
+        meaning: "명사를 대신하여 가리키는 말",
+        example: "나, 너, 우리, 이것, 저기, 누구",
+        detail: "인칭 대명사와 지시 대명사로 나뉩니다.",
+        icon: "👤"
+      },
+      수사: {
+        meaning: "사물의 수량이나 순서를 나타내는 말",
+        example: "하나, 둘, 첫째, 둘째, 일, 이",
+        detail: "양수사와 서수사가 있습니다.",
+        icon: "🔢"
+      }
+    }
+  },
+  용언: {
+    definition: "주어의 움직임이나 성질/상태를 서술하는 말 (활용하는 말)",
+    sub: {
+      동사: {
+        meaning: "사물의 동작이나 작용을 나타내는 말",
+        example: "가다, 먹다, 자다, 웃다, 공부하다",
+        detail: "현재형 어미 '-ㄴ다/-는다'가 결합할 수 있습니다.",
+        icon: "🏃"
+      },
+      형용사: {
+        meaning: "사물의 성질이나 상태를 나타내는 말",
+        example: "예쁘다, 작다, 푸르다, 높다, 착하다",
+        detail: "현재형 어미 '-ㄴ다'가 결합할 수 없습니다.",
+        icon: "✨"
+      }
+    }
+  },
+  수식언: {
+    definition: "다른 말을 꾸며주어 그 뜻을 한정하는 말",
+    sub: {
+      관형사: {
+        meaning: "체언(명사 등) 앞에 놓여 그 내용을 꾸미는 말",
+        example: "이, 그, 저, 새, 헌, 모든",
+        detail: "조사가 붙을 수 없으며 형태가 고정되어 있습니다.",
+        icon: "👔"
+      },
+      부사: {
+        meaning: "주로 용언이나 다른 부사, 문장 전체를 꾸미는 말",
+        example: "매우, 빨리, 잘, 과연, 아마도",
+        detail: "격조사와는 결합하지 않지만 보조사와는 결합 가능합니다.",
+        icon: "🚀"
+      }
+    }
+  },
+  관계언: {
+    definition: "단어들의 문법적 관계를 표시하거나 뜻을 더해주는 말",
+    sub: {
+      조사: {
+        meaning: "체언 뒤에 붙어 다른 말과의 관계를 나타내거나 특별한 뜻을 더하는 말",
+        example: "이/가, 을/를, 의, 에, 도, 만, 이다",
+        detail: "품사 중 유일하게 앞말에 붙여 씁니다. 특히 서술격 조사 '이다'는 용언처럼 형태가 변(활용)하는 특징이 있습니다.",
+        icon: "🔗"
+      }
+    }
+  },
+  독립언: {
+    definition: "문장의 다른 성분과 직접적인 관계없이 독립적으로 쓰이는 말",
+    sub: {
+      감탄사: {
+        meaning: "말하는 이의 놀람, 느낌, 응답 등을 나타내는 말",
+        example: "아!, 어머나, 예, 여보세요, 아이구",
+        detail: "문장에서 위치가 비교적 자유롭습니다.",
+        icon: "🗯️"
+      }
+    }
+  }
+};
+
+// Expanded Quiz Question Pool
+const QUIZ_POOL = [
+  { text: "선생님", pos: "명사" },
+  { text: "이다", pos: "조사" },
+  { text: "무척", pos: "부사" },
+  { text: "느리다", pos: "형용사" },
+  { text: "우리", pos: "대명사" },
+  { text: "달린다", pos: "동사" },
+  { text: "둘째", pos: "수사" },
+  { text: "새", pos: "관형사" },
+  { text: "어머나", pos: "감탄사" },
+  { text: "사과", pos: "명사" },
+  { text: "공부하다", pos: "동사" },
+  { text: "가장", pos: "부사" },
+  { text: "푸르다", pos: "형용사" },
+  { text: "모든", pos: "관형사" },
+  { text: "그", pos: "대명사" },
+  { text: "께서", pos: "조사" },
+  { text: "와!", pos: "감탄사" },
+  { text: "다섯", pos: "수사" }
+];
+
+const App = () => {
+  const [selectedPos, setSelectedPos] = useState(null);
+  const [activeTab, setActiveTab] = useState('chart'); 
+  const [quizScore, setQuizScore] = useState(0);
+  const [currentQuizIndex, setCurrentQuizIndex] = useState(0);
+  const [quizFeedback, setQuizFeedback] = useState(null);
+  const [currentQuizSet, setCurrentQuizSet] = useState([]);
+
+  // Shuffle and pick 5 random questions
+  const generateNewQuiz = () => {
+    const shuffled = [...QUIZ_POOL].sort(() => Math.random() - 0.5);
+    setCurrentQuizSet(shuffled.slice(0, 5));
+    setCurrentQuizIndex(0);
+    setQuizScore(0);
+    setQuizFeedback(null);
+  };
+
+  // Initial quiz generation
+  useEffect(() => {
+    generateNewQuiz();
+  }, []);
+
+  const handlePosClick = (group, sub) => {
+    setSelectedPos({ group, sub, ...POS_DATA[group].sub[sub] });
+  };
+
+  const handleQuizAnswer = (answer) => {
+    if (!currentQuizSet[currentQuizIndex]) return;
+    
+    const correctAnswer = currentQuizSet[currentQuizIndex].pos;
+    if (answer === correctAnswer) {
+      setQuizFeedback({ correct: true, text: "정답입니다!" });
+      setQuizScore(prev => prev + 1);
+    } else {
+      setQuizFeedback({ correct: false, text: `틀렸습니다. 정답은 [${correctAnswer}]입니다.` });
+    }
+    
+    setTimeout(() => {
+      if (currentQuizIndex < currentQuizSet.length - 1) {
+        setCurrentQuizIndex(prev => prev + 1);
+        setQuizFeedback(null);
+      } else {
+        setQuizFeedback({ 
+          finished: true, 
+          text: `퀴즈 종료! 최종 점수: ${quizScore + (answer === correctAnswer ? 1 : 0)}/${currentQuizSet.length}` 
+        });
+      }
+    }, 1200);
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 p-4 md:p-8 font-sans text-slate-900">
+      <div className="max-w-5xl mx-auto">
+        {/* Header */}
+        <header className="bg-indigo-600 text-white rounded-2xl p-6 mb-8 shadow-lg">
+          <h1 className="text-3xl font-bold flex items-center gap-3">
+            <BookOpen className="w-8 h-8" />
+            국어 9품사 시뮬레이터
+          </h1>
+          <p className="mt-2 text-indigo-100 opacity-90">우리말의 품사 체계를 기능과 의미 중심으로 한눈에 탐색해 보세요.</p>
+        </header>
+
+        {/* Navigation Tabs */}
+        <div className="flex bg-white rounded-xl shadow-sm p-1 mb-8 border border-slate-200">
+          <button 
+            onClick={() => setActiveTab('chart')}
+            className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-lg transition-all ${activeTab === 'chart' ? 'bg-indigo-100 text-indigo-700 font-bold' : 'text-slate-500 hover:bg-slate-50'}`}
+          >
+            <Layers className="w-5 h-5" /> 품사 계통도
+          </button>
+          <button 
+            onClick={() => setActiveTab('quiz')}
+            className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-lg transition-all ${activeTab === 'quiz' ? 'bg-indigo-100 text-indigo-700 font-bold' : 'text-slate-500 hover:bg-slate-50'}`}
+          >
+            <HelpCircle className="w-5 h-5" /> 무작위 퀴즈
+          </button>
+          <button 
+            onClick={() => setActiveTab('info')}
+            className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-lg transition-all ${activeTab === 'info' ? 'bg-indigo-100 text-indigo-700 font-bold' : 'text-slate-500 hover:bg-slate-50'}`}
+          >
+            <Info className="w-5 h-5" /> 형태/기능 분류
+          </button>
+        </div>
+
+        {/* Main Content */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          
+          <div className="lg:col-span-2">
+            {activeTab === 'chart' && (
+              <div className="space-y-6">
+                {Object.entries(POS_DATA).map(([groupName, groupData]) => (
+                  <div key={groupName} className="bg-white rounded-xl p-5 shadow-sm border border-slate-200">
+                    <div className="flex items-center gap-2 mb-4">
+                      <span className="bg-indigo-600 text-white px-3 py-1 rounded-full text-xs font-bold">{groupName}</span>
+                      <p className="text-sm text-slate-500 font-medium">{groupData.definition}</p>
+                    </div>
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                      {Object.keys(groupData.sub).map((subName) => (
+                        <button
+                          key={subName}
+                          onClick={() => handlePosClick(groupName, subName)}
+                          className={`p-4 rounded-xl border-2 transition-all text-left flex flex-col gap-2 ${
+                            selectedPos?.sub === subName 
+                            ? 'border-indigo-500 bg-indigo-50 shadow-inner' 
+                            : 'border-slate-100 hover:border-indigo-200 hover:bg-indigo-50/30'
+                          }`}
+                        >
+                          <span className="text-2xl">{groupData.sub[subName].icon}</span>
+                          <span className="font-bold text-slate-800">{subName}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {activeTab === 'quiz' && (
+              <div className="bg-white rounded-2xl p-8 shadow-sm border border-slate-200 min-h-[400px] flex flex-col">
+                <div className="flex justify-between items-center mb-6">
+                  <h3 className="text-xl font-bold flex items-center gap-2 text-slate-700">
+                    <Settings className="w-5 h-5 text-indigo-500" /> 다음 단어의 품사는 무엇일까요?
+                  </h3>
+                  <button 
+                    onClick={generateNewQuiz}
+                    className="p-2 hover:bg-slate-100 rounded-full text-slate-400 transition-colors"
+                    title="문제 새로고침"
+                  >
+                    <RefreshCw className="w-5 h-5" />
+                  </button>
+                </div>
+                
+                <div className="flex-1 flex flex-col items-center justify-center">
+                  {!quizFeedback?.finished && currentQuizSet.length > 0 ? (
+                    <>
+                      <div className="text-center mb-10">
+                        <span className="text-sm text-slate-400 font-mono mb-2 block">
+                          문제 {currentQuizIndex + 1} / {currentQuizSet.length}
+                        </span>
+                        <div className="text-5xl font-black text-indigo-600 bg-indigo-50 px-8 py-4 rounded-2xl ring-4 ring-indigo-100 min-w-[200px]">
+                          {currentQuizSet[currentQuizIndex].text}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-3 w-full">
+                        {["명사", "대명사", "수사", "동사", "형용사", "관형사", "부사", "조사", "감탄사"].map(btn => (
+                          <button
+                            key={btn}
+                            disabled={!!quizFeedback}
+                            onClick={() => handleQuizAnswer(btn)}
+                            className="py-3 px-2 bg-slate-50 hover:bg-indigo-600 hover:text-white rounded-lg border border-slate-200 transition-all text-sm font-medium disabled:opacity-50"
+                          >
+                            {btn}
+                          </button>
+                        ))}
+                      </div>
+
+                      {quizFeedback && (
+                        <div className={`mt-6 p-4 rounded-lg flex items-center gap-3 w-full animate-bounce ${quizFeedback.correct ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+                          {quizFeedback.correct ? <CheckCircle2 /> : <AlertCircle />}
+                          <span className="font-bold">{quizFeedback.text}</span>
+                        </div>
+                      )}
+                    </>
+                  ) : quizFeedback?.finished && (
+                    <div className="text-center py-10">
+                      <div className="text-6xl mb-4">🏆</div>
+                      <h4 className="text-2xl font-bold mb-2">{quizFeedback.text}</h4>
+                      <p className="text-slate-500 mb-6">모든 문제를 풀었습니다! 다시 시작하면 새로운 문제가 나옵니다.</p>
+                      <button 
+                        onClick={generateNewQuiz}
+                        className="px-8 py-3 bg-indigo-600 text-white rounded-full font-bold hover:bg-indigo-700 shadow-md transform transition hover:scale-105"
+                      >
+                        새로운 문제 풀기
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'info' && (
+              <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 space-y-8">
+                <div>
+                  <h3 className="text-xl font-bold mb-4 text-indigo-700 border-b pb-2">1. 기능에 따른 분류 (5언)</h3>
+                  <ul className="space-y-3">
+                    <li className="flex gap-2"><strong>체언:</strong> 명사, 대명사, 수사 (문장의 몸통)</li>
+                    <li className="flex gap-2"><strong>용언:</strong> 동사, 형용사 (서술하는 말)</li>
+                    <li className="flex gap-2"><strong>수식언:</strong> 관형사, 부사 (꾸미는 말)</li>
+                    <li className="flex gap-2"><strong>관계언:</strong> 조사 (문법적 연결)</li>
+                    <li className="flex gap-2"><strong>독립언:</strong> 감탄사 (독립적 느낌)</li>
+                  </ul>
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold mb-4 text-indigo-700 border-b pb-2">2. 형태 변화 여부에 따른 분류</h3>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="bg-slate-50 p-4 rounded-xl">
+                      <h4 className="font-bold text-red-600 mb-2">가변어 (변하는 말)</h4>
+                      <p className="text-sm text-slate-600">문장에서 형태가 활용되어 변하는 단어군</p>
+                      <ul className="mt-2 text-sm font-bold">
+                        <li>• 동사, 형용사</li>
+                        <li className="text-indigo-600">• 서술격 조사 '이다' (예외적 활용)</li>
+                      </ul>
+                    </div>
+                    <div className="bg-slate-50 p-4 rounded-xl">
+                      <h4 className="font-bold text-blue-600 mb-2">불변어 (안 변하는 말)</h4>
+                      <p className="text-sm text-slate-600">형태가 고정되어 변하지 않는 단어군</p>
+                      <ul className="mt-2 text-sm font-bold">
+                        <li>• 명사, 대명사, 수사</li>
+                        <li>• 관형사, 부사</li>
+                        <li>• 감탄사</li>
+                        <li>• 조사 (이다 제외)</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Right Column: Detail Panel */}
+          <div className="lg:col-span-1">
+            <div className="sticky top-8 space-y-6">
+              <div className="bg-white rounded-2xl p-6 shadow-md border border-slate-200 transition-all">
+                {selectedPos ? (
+                  <>
+                    <div className="flex items-center gap-3 mb-4">
+                      <span className="text-4xl">{selectedPos.icon}</span>
+                      <div>
+                        <h2 className="text-2xl font-black text-indigo-700">{selectedPos.sub}</h2>
+                        <span className="text-xs font-bold text-slate-400 px-2 py-0.5 bg-slate-100 rounded uppercase tracking-wider">{selectedPos.group}</span>
+                      </div>
+                    </div>
+                    
+                    <div className="space-y-5">
+                      <section>
+                        <h4 className="text-sm font-bold text-slate-400 mb-1 flex items-center gap-1 uppercase tracking-tight">
+                          <Search className="w-3 h-3" /> 개념 및 의미
+                        </h4>
+                        <p className="text-slate-700 font-medium leading-relaxed">{selectedPos.meaning}</p>
+                      </section>
+
+                      <section>
+                        <h4 className="text-sm font-bold text-slate-400 mb-1 flex items-center gap-1 uppercase tracking-tight">
+                          <CheckCircle2 className="w-3 h-3" /> 특징
+                        </h4>
+                        <p className="text-sm text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-100 italic">
+                          "{selectedPos.detail}"
+                        </p>
+                      </section>
+
+                      <section>
+                        <h4 className="text-sm font-bold text-slate-400 mb-2 flex items-center gap-1 uppercase tracking-tight">
+                          <Layers className="w-3 h-3" /> 대표 예시
+                        </h4>
+                        <div className="flex flex-wrap gap-2">
+                          {selectedPos.example.split(', ').map(ex => (
+                            <span key={ex} className="px-3 py-1.5 bg-indigo-50 text-indigo-600 rounded-md text-sm font-bold border border-indigo-100 shadow-sm">
+                              {ex}
+                            </span>
+                          ))}
+                        </div>
+                      </section>
+                    </div>
+                  </>
+                ) : (
+                  <div className="py-12 text-center">
+                    <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4 border-2 border-dashed border-slate-200">
+                      <ChevronRight className="w-8 h-8 text-slate-300" />
+                    </div>
+                    <p className="text-slate-400 font-medium text-center">품사 계통도에서<br/>단어를 선택하면<br/>상세 정보가 나타납니다.</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Tips Section */}
+              <div className="bg-amber-50 rounded-2xl p-6 border border-amber-100">
+                <h4 className="text-amber-800 font-bold flex items-center gap-2 mb-2">
+                  <Info className="w-5 h-5" /> 학습 팁: 서술격 조사 '이다'
+                </h4>
+                <div className="text-sm text-amber-900/80 space-y-2 leading-tight">
+                  <p>• <strong>조사 중 유일한 활용:</strong> '이다'는 '이고, 이니, 이면'처럼 형태가 변합니다.</p>
+                  <p>• <strong>체언을 서술어로:</strong> '학생(명사) + 이다'가 합쳐져 문장에서 서술어 역할을 하게 만듭니다.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        {/* Footer Content */}
+        <footer className="mt-12 text-center text-slate-400 text-sm border-t border-slate-200 pt-8 pb-12">
+          <p>© 2024 국어 품사 교육 시뮬레이션 | 랜덤 문제 생성 시스템 적용</p>
+        </footer>
+      </div>
+    </div>
+  );
+};
+
+export default App;
